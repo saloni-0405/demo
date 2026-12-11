@@ -1,0 +1,865 @@
+# MACHINE LEARNING PRACTICAL EXAM – COMPLETE QUESTION-WISE NOTEBOOK
+
+**One notebook for Sections I–V. Every practical has its own complete code cell and its own imports.**
+You do **not** need to run a common imports cell first. In the exam, open the question you receive and run that question's cell only.
+
+## Linux setup (do this once before the exam)
+
+```bash
+python3 -m venv ml-env
+source ml-env/bin/activate
+python -m pip install --upgrade pip
+python -m pip install numpy pandas scikit-learn matplotlib tensorflow jupyter
+jupyter notebook
+```
+
+If your college computer already has these packages, skip installation. TensorFlow is needed only for Section I(e), I(f), I(g).
+
+## Dataset preparation
+
+Download the datasets from your college Google Drive folder and put the CSV/TXT files in the **same folder** as this notebook. Use the exact filenames shown in the questions. Dataset-based code cells state the expected filename and target-column assumption. If a target column is not last, change the `TARGET_COLUMN` line inside that particular cell.
+
+## How to use in the exam
+
+1. Open this notebook in Jupyter.
+2. Press Ctrl+F and search the question number (for example `IV(3)`).
+3. Run that question's code cell using **Shift + Enter**.
+4. Do not run every question together; run only the slip question.
+5. Jupyter provides Python syntax colours automatically. Each cell contains its own `import` statements.
+
+## 🔵 SECTION I – NEURAL NETWORKS
+### I(a) – AND gate neural network
+
+**Question:** Design and implement a neural network that acts as an AND classifier for binary input.
+# Required packages: numpy
+import numpy as np
+
+# Binary input combinations
+X = np.array([[0, 0], [0, 1], [1, 0], [1, 1]])
+y = np.array([0, 0, 0, 1])       # AND truth table
+
+# One-neuron perceptron
+weights = np.zeros(2)
+bias = 0.0
+learning_rate = 0.1
+
+def predict(row):
+    return int(np.dot(row, weights) + bias > 0)
+
+for epoch in range(100):
+    errors = 0
+    for row, target in zip(X, y):
+        error = target - predict(row)
+        if error != 0:
+            weights[:] += learning_rate * error * row
+            bias += learning_rate * error
+            errors += 1
+    if errors == 0:
+        print("Training completed in", epoch + 1, "epochs")
+        break
+
+print("\nAND Gate Results")
+print("Input\tExpected\tPredicted")
+for row, target in zip(X, y):
+    print(row, "\t", target, "\t\t", predict(row))
+print("Weights:", weights, "Bias:", bias)
+print("Comment: AND is linearly separable; one perceptron is sufficient.")
+### I(b) – OR gate neural network
+
+**Question:** Design and implement a neural network that acts as an OR classifier for binary input.
+# Required packages: numpy
+import numpy as np
+
+X = np.array([[0, 0], [0, 1], [1, 0], [1, 1]])
+y = np.array([0, 1, 1, 1])       # OR truth table
+
+weights = np.zeros(2)
+bias = 0.0
+learning_rate = 0.1
+
+def predict(row):
+    return int(np.dot(row, weights) + bias > 0)
+
+for epoch in range(100):
+    errors = 0
+    for row, target in zip(X, y):
+        error = target - predict(row)
+        if error != 0:
+            weights[:] += learning_rate * error * row
+            bias += learning_rate * error
+            errors += 1
+    if errors == 0:
+        print("Training completed in", epoch + 1, "epochs")
+        break
+
+print("\nOR Gate Results")
+print("Input\tExpected\tPredicted")
+for row, target in zip(X, y):
+    print(row, "\t", target, "\t\t", predict(row))
+print("Weights:", weights, "Bias:", bias)
+print("Comment: OR is linearly separable; one perceptron is sufficient.")
+### I(d) – XOR gate neural network
+
+**Question:** Design and implement an XOR classifier. Comment on the inability of a single-neuron NN to classify the input data.
+# Required packages: numpy, scikit-learn
+import numpy as np
+from sklearn.neural_network import MLPClassifier
+
+X = np.array([[0, 0], [0, 1], [1, 0], [1, 1]])
+y = np.array([0, 1, 1, 0])       # XOR truth table
+
+# Part 1: a single perceptron (cannot learn XOR)
+weights = np.zeros(2)
+bias = 0.0
+learning_rate = 0.1
+
+def single_neuron_predict(row):
+    return int(np.dot(row, weights) + bias > 0)
+
+for epoch in range(1000):
+    for row, target in zip(X, y):
+        error = target - single_neuron_predict(row)
+        weights[:] += learning_rate * error * row
+        bias += learning_rate * error
+
+single_predictions = [single_neuron_predict(row) for row in X]
+print("Single neuron predictions:", single_predictions)
+print("Expected XOR outputs:     ", y.tolist())
+print("Correct:", sum(p == t for p, t in zip(single_predictions, y)), "out of 4")
+
+# Part 2: multi-layer neural network with a hidden layer
+model = MLPClassifier(hidden_layer_sizes=(4,), activation="tanh",
+                      solver="lbfgs", max_iter=5000, random_state=7)
+model.fit(X, y)
+multi_predictions = model.predict(X).tolist()
+print("\nMulti-layer network predictions:", multi_predictions)
+print("Correct:", sum(p == t for p, t in zip(multi_predictions, y)), "out of 4")
+
+print("\nComment: XOR is NOT linearly separable. A single straight decision boundary")
+print("cannot separate its two 1 outputs from its two 0 outputs. A hidden layer is needed.")
+### I(e) – Dense neural network on Iris dataset
+
+**Question:** Design a sequential dense neural network classifier for Iris. Tune learning rate, architecture and epochs.
+
+**CSV requirement:** Uses scikit-learn's built-in Iris dataset.
+# Required packages: numpy, pandas (for CSV datasets), scikit-learn, tensorflow
+import numpy as np
+import pandas as pd
+import tensorflow as tf
+from tensorflow import keras
+from tensorflow.keras import layers
+from sklearn.datasets import load_iris
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler, LabelEncoder
+
+# DATASET SETTING
+DATASET_NAME = "iris"   # this cell is specifically for IRIS
+
+if DATASET_NAME == "iris":
+    iris = load_iris()
+    X = iris.data
+    y = iris.target
+    print("Dataset: Iris")
+else:
+    csv_file = DATASET_NAME + ".csv"  # diabetes.csv or heart.csv
+    df = pd.read_csv(csv_file).dropna()
+    TARGET_COLUMN = df.columns[-1]    # change this if target is not the last column
+    X_df = pd.get_dummies(df.drop(columns=[TARGET_COLUMN]), drop_first=False)
+    X = X_df.astype(float).values
+    y = LabelEncoder().fit_transform(df[TARGET_COLUMN].astype(str))
+    print("Dataset:", csv_file, "| Target:", TARGET_COLUMN)
+
+# Split data and scale features
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42, stratify=y
+)
+scaler = StandardScaler()
+X_train = scaler.fit_transform(X_train)
+X_test = scaler.transform(X_test)
+number_of_classes = len(np.unique(y))
+
+# Tune learning rate, architecture and epochs
+best_accuracy = 0
+best_parameters = None
+
+for learning_rate in [0.1, 0.01]:
+    for architecture in [[8], [16, 8]]:
+        for epochs in [50, 100]:
+            tf.keras.backend.clear_session()
+            model = keras.Sequential()
+            model.add(keras.Input(shape=(X_train.shape[1],)))
+            for neurons in architecture:
+                model.add(layers.Dense(neurons, activation="relu"))
+            model.add(layers.Dense(number_of_classes, activation="softmax"))
+
+            model.compile(
+                optimizer=keras.optimizers.Adam(learning_rate=learning_rate),
+                loss="sparse_categorical_crossentropy",
+                metrics=["accuracy"]
+            )
+            model.fit(X_train, y_train, epochs=epochs, batch_size=16, verbose=0)
+            loss, accuracy = model.evaluate(X_test, y_test, verbose=0)
+            print("LR:", learning_rate, "| Architecture:", architecture,
+                  "| Epochs:", epochs, "| Test accuracy:", round(accuracy, 4))
+
+            if accuracy > best_accuracy:
+                best_accuracy = accuracy
+                best_parameters = (learning_rate, architecture, epochs)
+
+print("\nBest test accuracy:", round(best_accuracy, 4))
+print("Best parameters (learning rate, architecture, epochs):", best_parameters)
+### I(f) – Dense neural network on Diabetes dataset
+
+**Question:** Design a sequential dense neural network classifier for the class-provided Diabetes dataset. Tune learning rate, architecture and epochs.
+
+**CSV requirement:** Put `diabetes.csv` in the same folder. The code assumes the last column is the class label; change `TARGET_COLUMN` if necessary.
+# Required packages: numpy, pandas (for CSV datasets), scikit-learn, tensorflow
+import numpy as np
+import pandas as pd
+import tensorflow as tf
+from tensorflow import keras
+from tensorflow.keras import layers
+from sklearn.datasets import load_iris
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler, LabelEncoder
+
+# DATASET SETTING
+DATASET_NAME = "diabetes"   # this cell is specifically for DIABETES
+
+if DATASET_NAME == "iris":
+    iris = load_iris()
+    X = iris.data
+    y = iris.target
+    print("Dataset: Iris")
+else:
+    csv_file = DATASET_NAME + ".csv"  # diabetes.csv or heart.csv
+    df = pd.read_csv(csv_file).dropna()
+    TARGET_COLUMN = df.columns[-1]    # change this if target is not the last column
+    X_df = pd.get_dummies(df.drop(columns=[TARGET_COLUMN]), drop_first=False)
+    X = X_df.astype(float).values
+    y = LabelEncoder().fit_transform(df[TARGET_COLUMN].astype(str))
+    print("Dataset:", csv_file, "| Target:", TARGET_COLUMN)
+
+# Split data and scale features
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42, stratify=y
+)
+scaler = StandardScaler()
+X_train = scaler.fit_transform(X_train)
+X_test = scaler.transform(X_test)
+number_of_classes = len(np.unique(y))
+
+# Tune learning rate, architecture and epochs
+best_accuracy = 0
+best_parameters = None
+
+for learning_rate in [0.1, 0.01]:
+    for architecture in [[8], [16, 8]]:
+        for epochs in [50, 100]:
+            tf.keras.backend.clear_session()
+            model = keras.Sequential()
+            model.add(keras.Input(shape=(X_train.shape[1],)))
+            for neurons in architecture:
+                model.add(layers.Dense(neurons, activation="relu"))
+            model.add(layers.Dense(number_of_classes, activation="softmax"))
+
+            model.compile(
+                optimizer=keras.optimizers.Adam(learning_rate=learning_rate),
+                loss="sparse_categorical_crossentropy",
+                metrics=["accuracy"]
+            )
+            model.fit(X_train, y_train, epochs=epochs, batch_size=16, verbose=0)
+            loss, accuracy = model.evaluate(X_test, y_test, verbose=0)
+            print("LR:", learning_rate, "| Architecture:", architecture,
+                  "| Epochs:", epochs, "| Test accuracy:", round(accuracy, 4))
+
+            if accuracy > best_accuracy:
+                best_accuracy = accuracy
+                best_parameters = (learning_rate, architecture, epochs)
+
+print("\nBest test accuracy:", round(best_accuracy, 4))
+print("Best parameters (learning rate, architecture, epochs):", best_parameters)
+### I(g) – Dense neural network on Heart dataset
+
+**Question:** Design a sequential dense neural network classifier for the Heart dataset in the shared folder. Tune learning rate, architecture and epochs.
+
+**CSV requirement:** Put `heart.csv` in the same folder. The code assumes the last column is the class label; change `TARGET_COLUMN` if necessary.
+# Required packages: numpy, pandas (for CSV datasets), scikit-learn, tensorflow
+import numpy as np
+import pandas as pd
+import tensorflow as tf
+from tensorflow import keras
+from tensorflow.keras import layers
+from sklearn.datasets import load_iris
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler, LabelEncoder
+
+# DATASET SETTING
+DATASET_NAME = "heart"   # this cell is specifically for HEART
+
+if DATASET_NAME == "iris":
+    iris = load_iris()
+    X = iris.data
+    y = iris.target
+    print("Dataset: Iris")
+else:
+    csv_file = DATASET_NAME + ".csv"  # diabetes.csv or heart.csv
+    df = pd.read_csv(csv_file).dropna()
+    TARGET_COLUMN = df.columns[-1]    # change this if target is not the last column
+    X_df = pd.get_dummies(df.drop(columns=[TARGET_COLUMN]), drop_first=False)
+    X = X_df.astype(float).values
+    y = LabelEncoder().fit_transform(df[TARGET_COLUMN].astype(str))
+    print("Dataset:", csv_file, "| Target:", TARGET_COLUMN)
+
+# Split data and scale features
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42, stratify=y
+)
+scaler = StandardScaler()
+X_train = scaler.fit_transform(X_train)
+X_test = scaler.transform(X_test)
+number_of_classes = len(np.unique(y))
+
+# Tune learning rate, architecture and epochs
+best_accuracy = 0
+best_parameters = None
+
+for learning_rate in [0.1, 0.01]:
+    for architecture in [[8], [16, 8]]:
+        for epochs in [50, 100]:
+            tf.keras.backend.clear_session()
+            model = keras.Sequential()
+            model.add(keras.Input(shape=(X_train.shape[1],)))
+            for neurons in architecture:
+                model.add(layers.Dense(neurons, activation="relu"))
+            model.add(layers.Dense(number_of_classes, activation="softmax"))
+
+            model.compile(
+                optimizer=keras.optimizers.Adam(learning_rate=learning_rate),
+                loss="sparse_categorical_crossentropy",
+                metrics=["accuracy"]
+            )
+            model.fit(X_train, y_train, epochs=epochs, batch_size=16, verbose=0)
+            loss, accuracy = model.evaluate(X_test, y_test, verbose=0)
+            print("LR:", learning_rate, "| Architecture:", architecture,
+                  "| Epochs:", epochs, "| Test accuracy:", round(accuracy, 4))
+
+            if accuracy > best_accuracy:
+                best_accuracy = accuracy
+                best_parameters = (learning_rate, architecture, epochs)
+
+print("\nBest test accuracy:", round(best_accuracy, 4))
+print("Best parameters (learning rate, architecture, epochs):", best_parameters)
+### I(h) – NAND and NOR gate neural network
+
+**Question:** Design and implement a neural network that acts as a NAND/NOR classifier for binary input. Comment on inability to classify.
+# Required packages: numpy
+import numpy as np
+
+X = np.array([[0, 0], [0, 1], [1, 0], [1, 1]])
+truth_tables = {
+    "NAND": np.array([1, 1, 1, 0]),
+    "NOR":  np.array([1, 0, 0, 0])
+}
+
+for gate, y in truth_tables.items():
+    weights = np.zeros(2)
+    bias = 0.0
+    learning_rate = 0.1
+
+    def predict(row):
+        return int(np.dot(row, weights) + bias > 0)
+
+    for epoch in range(100):
+        errors = 0
+        for row, target in zip(X, y):
+            error = target - predict(row)
+            if error != 0:
+                weights[:] += learning_rate * error * row
+                bias += learning_rate * error
+                errors += 1
+        if errors == 0:
+            break
+
+    print("\n", gate, "Gate")
+    print("Input\tExpected\tPredicted")
+    for row, target in zip(X, y):
+        print(row, "\t", target, "\t\t", predict(row))
+
+print("\nComment: NAND and NOR are linearly separable, so a single perceptron")
+print("can classify them. The inability applies to XOR, not NAND or NOR.")
+## 🟢 SECTION II – CONCEPT LEARNING
+### II(a) – Find-S algorithm
+
+**Question:** Implement Find-S on the EnjoySports dataset to induce a hypothesis from training data.
+# Required packages: pandas
+import pandas as pd
+from pathlib import Path
+
+DATA_FILE = "enjoysports.csv"   # use the exact filename from your shared folder
+if not Path(DATA_FILE).exists():
+    raise FileNotFoundError("Put enjoysports.csv in the notebook folder or edit DATA_FILE.")
+
+# sep=None detects comma/tab-separated text files in common cases
+df = pd.read_csv(DATA_FILE, sep=None, engine="python").dropna()
+X = df.iloc[:, :-1].astype(str).values
+y = df.iloc[:, -1].astype(str).str.strip().str.lower().values
+
+hypothesis = None
+for row, label in zip(X, y):
+    print(list(row), "->", label)
+    if label in ["yes", "1", "true", "positive"]:
+        if hypothesis is None:
+            hypothesis = list(row)
+        else:
+            for i in range(len(hypothesis)):
+                if hypothesis[i] != row[i]:
+                    hypothesis[i] = "?"
+        print("Current hypothesis:", hypothesis)
+
+print("\nFinal Find-S hypothesis:", hypothesis)
+print("Meaning of ?: any value is accepted for that attribute.")
+### II(b) – Candidate Elimination / List-Then-Eliminate
+
+**Question:** List all possible hypotheses for EnjoySports and eliminate those inconsistent with training examples.
+# Required packages: pandas, itertools (built into Python)
+import pandas as pd
+from itertools import product
+from pathlib import Path
+
+DATA_FILE = "enjoysports.csv"   # change if your file is named differently
+if not Path(DATA_FILE).exists():
+    raise FileNotFoundError("Put enjoysports.csv in the notebook folder or edit DATA_FILE.")
+
+df = pd.read_csv(DATA_FILE, sep=None, engine="python").dropna()
+X = [[str(v) for v in row] for row in df.iloc[:, :-1].values]
+labels = [str(v).strip().lower() in ["yes", "1", "true", "positive"]
+          for v in df.iloc[:, -1].values]
+
+# Each attribute can be one of its observed values or '?'
+domains = [sorted(set(row[i] for row in X)) for i in range(len(X[0]))]
+all_hypotheses = list(product(*[domain + ["?"] for domain in domains]))
+
+def covers(hypothesis, example):
+    return all(h == "?" or h == value for h, value in zip(hypothesis, example))
+
+# List-Then-Eliminate: retain hypotheses matching every training example
+version_space = []
+for hypothesis in all_hypotheses:
+    consistent = True
+    for example, positive in zip(X, labels):
+        if covers(hypothesis, example) != positive:
+            consistent = False
+            break
+    if consistent:
+        version_space.append(hypothesis)
+
+print("Total possible hypotheses:", len(all_hypotheses))
+print("Consistent hypotheses remaining:", len(version_space))
+print("\nVersion Space:")
+for hypothesis in version_space:
+    print(list(hypothesis))
+
+print("\nThese remaining hypotheses classify every training example correctly.")
+## 🟠 SECTION III – NAIVE BAYES CLASSIFIERS
+### III(1) – Multinomial Naive Bayes text classification
+
+**Question:** Classify text into Technology, Sports, Politics and Entertainment using word likelihoods and Bayes theorem.
+# Required packages: pandas, scikit-learn
+import pandas as pd
+from sklearn.model_selection import train_test_split
+from sklearn.feature_extraction.text import CountVectorizer
+from sklearn.naive_bayes import MultinomialNB
+from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
+
+DATA_FILE = "multinomial_naive_bayes_text_dataset for slip.csv"
+df = pd.read_csv(DATA_FILE).dropna()
+
+# Detect likely text and category columns; edit these if your CSV uses other names.
+text_column = next((c for c in df.columns if any(
+    word in c.lower() for word in ["text", "sentence", "statement", "content"]
+)), df.columns[0])
+label_column = next((c for c in df.columns if any(
+    word in c.lower() for word in ["label", "category", "class", "topic"]
+)), df.columns[-1])
+
+X = df[text_column].astype(str)
+y = df[label_column].astype(str)
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42, stratify=y
+)
+
+vectorizer = CountVectorizer()
+X_train_count = vectorizer.fit_transform(X_train)
+X_test_count = vectorizer.transform(X_test)
+
+model = MultinomialNB()
+model.fit(X_train_count, y_train)
+predictions = model.predict(X_test_count)
+
+print("Text column:", text_column, "| Category column:", label_column)
+print("Accuracy:", accuracy_score(y_test, predictions))
+print("\nClassification Report:\n", classification_report(y_test, predictions, zero_division=0))
+print("Confusion Matrix:\n", confusion_matrix(y_test, predictions))
+
+new_text = ["The team won the cricket match", "The government announced a new policy"]
+print("\nNew text predictions:")
+for sentence, category in zip(new_text, model.predict(vectorizer.transform(new_text))):
+    print(sentence, "=>", category)
+### III(2) – Naive Bayes optimal classifier on Student Performance
+
+**Question:** Implement the Naive Bayes optimal classifier using naive_bayes_student_performance_dataset.csv.
+# Required packages: pandas, scikit-learn
+import pandas as pd
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import LabelEncoder
+from sklearn.naive_bayes import GaussianNB
+from sklearn.metrics import accuracy_score, confusion_matrix, classification_report
+
+DATA_FILE = "naive_bayes_student_performance_dataset.csv"
+df = pd.read_csv(DATA_FILE).dropna()
+
+TARGET_COLUMN = df.columns[-1]   # change if the result/class column is not last
+X = pd.get_dummies(df.drop(columns=[TARGET_COLUMN]), drop_first=False).astype(float)
+y = LabelEncoder().fit_transform(df[TARGET_COLUMN].astype(str))
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42, stratify=y
+)
+
+model = GaussianNB()
+model.fit(X_train, y_train)
+predictions = model.predict(X_test)
+
+print("Target column:", TARGET_COLUMN)
+print("Accuracy:", accuracy_score(y_test, predictions))
+print("\nConfusion Matrix:\n", confusion_matrix(y_test, predictions))
+print("\nClassification Report:\n", classification_report(y_test, predictions, zero_division=0))
+
+# Optimal class = class with maximum posterior probability
+posterior = model.predict_proba(X_test.iloc[[0]])[0]
+class_names = model.classes_
+print("\nPosterior probabilities for first test record:")
+for class_id, probability in zip(class_names, posterior):
+    print(class_id, ":", round(probability, 4))
+print("Optimal predicted class:", model.predict(X_test.iloc[[0]])[0])
+### III(3) – Naive Bayes on Weather.csv
+
+**Question:** Read Weather.csv, encode categorical attributes, calculate posterior probabilities and predict the maximum-posterior class.
+# Required packages: pandas, scikit-learn
+import pandas as pd
+from sklearn.preprocessing import OrdinalEncoder, LabelEncoder
+from sklearn.naive_bayes import CategoricalNB
+
+DATA_FILE = "Weather.csv"
+df = pd.read_csv(DATA_FILE).dropna()
+TARGET_COLUMN = df.columns[-1]   # usually Play; change if required
+
+X_raw = df.drop(columns=[TARGET_COLUMN]).astype(str)
+y_raw = df[TARGET_COLUMN].astype(str)
+
+feature_encoder = OrdinalEncoder()
+X = feature_encoder.fit_transform(X_raw).astype(int)
+target_encoder = LabelEncoder()
+y = target_encoder.fit_transform(y_raw)
+
+# CategoricalNB is suitable for encoded categorical attributes.
+model = CategoricalNB(alpha=1.0)  # Laplace smoothing
+model.fit(X, y)
+
+# Demonstrate posterior probabilities for the first record.
+sample = X[0].reshape(1, -1)
+probabilities = model.predict_proba(sample)[0]
+
+print("Target column:", TARGET_COLUMN)
+print("Input record:", X_raw.iloc[0].to_dict())
+print("\nPosterior probabilities:")
+for class_id, probability in zip(model.classes_, probabilities):
+    label = target_encoder.inverse_transform([class_id])[0]
+    print(label, ":", round(probability, 4))
+
+best_index = probabilities.argmax()
+best_class = target_encoder.inverse_transform([model.classes_[best_index]])[0]
+print("\nPredicted class (maximum posterior):", best_class)
+## 🔴 SECTION IV – RANDOM FOREST
+### IV(1) – Random Forest on MNIST
+
+**Question:** Implement the Random Forest algorithm on MNIST data.
+# Required packages: numpy, scikit-learn
+import numpy as np
+from sklearn.datasets import fetch_openml, load_digits
+from sklearn.model_selection import train_test_split
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import accuracy_score, confusion_matrix, classification_report
+
+try:
+    print("Downloading MNIST (internet required on first run)...")
+    mnist = fetch_openml("mnist_784", version=1, as_frame=False)
+    X, y = mnist.data, mnist.target.astype(int)
+    # Smaller subset makes the practical faster while still using MNIST.
+    X, _, y, _ = train_test_split(X, y, train_size=15000,
+                                  random_state=42, stratify=y)
+    print("Using MNIST 28x28 dataset (15,000-image subset).")
+except Exception as error:
+    print("MNIST download unavailable:", error)
+    print("Using sklearn Digits fallback (8x8), not the full MNIST dataset.")
+    digits = load_digits()
+    X, y = digits.data, digits.target
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42, stratify=y
+)
+model = RandomForestClassifier(n_estimators=100, random_state=42, n_jobs=-1)
+model.fit(X_train, y_train)
+predictions = model.predict(X_test)
+
+print("Accuracy:", accuracy_score(y_test, predictions))
+print("\nConfusion Matrix:\n", confusion_matrix(y_test, predictions))
+print("\nClassification Report:\n", classification_report(y_test, predictions, zero_division=0))
+### IV(2) – Random Forest on Mental Health dataset
+
+**Question:** Implement Random Forest on RF_MentalHealthdata.csv.
+# Required packages: pandas, scikit-learn
+import pandas as pd
+from sklearn.model_selection import train_test_split
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import accuracy_score, confusion_matrix, classification_report
+
+DATA_FILE = "RF_MentalHealthdata.csv"
+df = pd.read_csv(DATA_FILE).dropna()
+
+# Try common target names; if none match, use the last column.
+possible_targets = ["treatment", "mental_health_consequence", "work_interfere",
+                    "target", "class", "label", "diagnosis"]
+TARGET_COLUMN = next((c for c in df.columns if c.lower() in possible_targets),
+                     df.columns[-1])
+
+X = pd.get_dummies(df.drop(columns=[TARGET_COLUMN]), drop_first=False)
+y = df[TARGET_COLUMN].astype(str)
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42, stratify=y
+)
+model = RandomForestClassifier(n_estimators=100, random_state=42)
+model.fit(X_train, y_train)
+predictions = model.predict(X_test)
+
+print("Target column:", TARGET_COLUMN)
+print("Accuracy:", accuracy_score(y_test, predictions))
+print("\nConfusion Matrix:\n", confusion_matrix(y_test, predictions))
+print("\nClassification Report:\n", classification_report(y_test, predictions, zero_division=0))
+print("\nFeature Importance:\n",
+      pd.Series(model.feature_importances_, index=X.columns).sort_values(ascending=False))
+### IV(3) – Random Forest on Customer Purchase dataset
+
+**Question:** Train RandomForestClassifier on CustomerPurchase.csv, show accuracy/confusion matrix/report and predict the five new customers supplied in the question.
+# Required packages: pandas, scikit-learn
+import pandas as pd
+from sklearn.model_selection import train_test_split
+from sklearn.compose import ColumnTransformer
+from sklearn.preprocessing import OneHotEncoder
+from sklearn.pipeline import Pipeline
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import accuracy_score, confusion_matrix, classification_report
+
+DATA_FILE = "CustomerPurchase.csv"
+df = pd.read_csv(DATA_FILE).dropna()
+
+feature_columns = ["Age", "Gender", "Annual_Income", "Spending_Score", "Membership_Type"]
+# Find a likely purchase target; otherwise assume the last column.
+possible_targets = ["Purchased", "Purchase", "Purchase_Decision", "Will_Purchase", "Purchase_Status"]
+TARGET_COLUMN = next((c for c in df.columns if c.lower() in [x.lower() for x in possible_targets]),
+                     df.columns[-1])
+
+X = df[feature_columns]
+y = df[TARGET_COLUMN].astype(str)
+
+categorical_columns = ["Gender", "Membership_Type"]
+numeric_columns = ["Age", "Annual_Income", "Spending_Score"]
+preprocessor = ColumnTransformer([
+    ("categorical", OneHotEncoder(handle_unknown="ignore"), categorical_columns),
+    ("numeric", "passthrough", numeric_columns)
+])
+
+model = Pipeline([
+    ("preprocessor", preprocessor),
+    ("random_forest", RandomForestClassifier(n_estimators=100, random_state=42))
+])
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42, stratify=y
+)
+model.fit(X_train, y_train)
+predictions = model.predict(X_test)
+
+print("Target column:", TARGET_COLUMN)
+print("Accuracy:", accuracy_score(y_test, predictions))
+print("\nConfusion Matrix:\n", confusion_matrix(y_test, predictions))
+print("\nClassification Report:\n", classification_report(y_test, predictions, zero_division=0))
+
+# New test data exactly as given in the question
+test_data = pd.DataFrame([
+    [26, "Female", 5000, 85, "Basic"],
+    [38, "Male", 7000, 35, "Premium"],
+    [32, "Female", 35000, 78, "Gold"],
+    [48, "Male", 65000, 20, "Premium"],
+    [23, "Male", 18000, 65, "Basic"]
+], columns=feature_columns)
+
+test_data["Predicted_Purchase"] = model.predict(test_data)
+print("\nNew customer predictions:\n", test_data.to_string(index=False))
+## 🟣 SECTION V – K-NEAREST NEIGHBOURS (KNN)
+### V(1) – Predict Sugar using BMI and Age (k=3)
+
+**Question:** Predict Sugar of a diabetic patient given BMI and Age using k-NN, assume k=3.
+# Required packages: numpy, scikit-learn
+import numpy as np
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import make_pipeline
+
+# BMI, Age, Sugar label (O is represented as 0)
+data = np.array([
+    [33.6, 50, 1],
+    [26.6, 30, 0],
+    [23.4, 40, 0],
+    [43.1, 67, 0],
+    [35.3, 23, 1],
+    [35.9, 67, 1],
+    [36.7, 45, 1],
+    [25.7, 46, 0],
+    [23.3, 29, 0],
+    [31.0, 56, 1]
+])
+
+X = data[:, :2]
+y = data[:, 2].astype(int)
+
+# The question image does not specify a new patient's BMI and Age.
+# Replace these two example values if the examiner gives a test patient.
+new_patient = [[32.0, 40.0]]
+k = 3
+
+model = make_pipeline(StandardScaler(), KNeighborsClassifier(n_neighbors=k))
+model.fit(X, y)
+prediction = model.predict(new_patient)[0]
+
+print("New patient BMI:", new_patient[0][0], "| Age:", new_patient[0][1])
+print("Predicted Sugar class:", prediction, "(1 = Yes, 0 = No/O)")
+distances, indices = model.named_steps["kneighborsclassifier"].kneighbors(
+    model.named_steps["standardscaler"].transform(new_patient)
+)
+print("\nThree nearest training records:")
+for index in indices[0]:
+    print("BMI:", X[index][0], "Age:", X[index][1], "Sugar:", y[index])
+### V(2) – KNN for Brightness and Saturation
+
+**Question:** Use the given Brightness/Saturation data and assign a class to (20, 35).
+# Required packages: math, collections (both built into Python)
+from math import sqrt
+from collections import Counter
+
+# Brightness, Saturation, Class
+data = [
+    (40, 20, "Red"),
+    (50, 50, "Blue"),
+    (60, 90, "Blue"),
+    (10, 25, "Red"),
+    (70, 70, "Blue"),
+    (60, 10, "Red"),
+    (25, 80, "Blue")
+]
+
+new_point = (20, 35)
+k = 3   # k is not specified in the question; using k=3
+
+distances = []
+for brightness, saturation, label in data:
+    distance = sqrt((brightness - new_point[0]) ** 2 +
+                    (saturation - new_point[1]) ** 2)
+    distances.append((distance, brightness, saturation, label))
+
+distances.sort(key=lambda item: item[0])
+
+print("Distance\tBrightness\tSaturation\tClass")
+for distance, brightness, saturation, label in distances:
+    print(round(distance, 2), "\t\t", brightness, "\t\t", saturation, "\t\t", label)
+
+nearest_labels = [item[3] for item in distances[:k]]
+predicted_class = Counter(nearest_labels).most_common(1)[0][0]
+
+print("\nNearest", k, "classes:", nearest_labels)
+print("Predicted class for", new_point, "=", predicted_class)
+### V(3) – KNN on Iris dataset
+
+**Question:** Apply k-NN on the Iris dataset.
+# Required packages: scikit-learn
+from sklearn.datasets import load_iris
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import make_pipeline
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.metrics import accuracy_score, confusion_matrix, classification_report
+
+iris = load_iris()
+X = iris.data
+y = iris.target
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42, stratify=y
+)
+
+model = make_pipeline(StandardScaler(), KNeighborsClassifier(n_neighbors=3))
+model.fit(X_train, y_train)
+predictions = model.predict(X_test)
+
+print("Accuracy:", accuracy_score(y_test, predictions))
+print("\nConfusion Matrix:\n", confusion_matrix(y_test, predictions))
+print("\nClassification Report:\n",
+      classification_report(y_test, predictions, target_names=iris.target_names))
+
+new_flower = [[5.1, 3.5, 1.4, 0.2]]
+predicted = model.predict(new_flower)[0]
+print("New flower prediction:", iris.target_names[predicted])
+### V(4) – KNN Pass/Fail using StudentResult.csv
+
+**Question:** Classify students as Pass or Fail using Study_Hours and Sleep_Hours, and predict the four test records.
+# Required packages: pandas, scikit-learn
+import pandas as pd
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import make_pipeline
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.metrics import accuracy_score, confusion_matrix, classification_report
+
+DATA_FILE = "StudentResult.csv"
+df = pd.read_csv(DATA_FILE).dropna()
+
+feature_columns = ["Study_Hours", "Sleep_Hours"]
+TARGET_COLUMN = "Result" if "Result" in df.columns else df.columns[-1]
+
+X = df[feature_columns]
+y = df[TARGET_COLUMN].astype(str)
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42, stratify=y
+)
+
+k = min(3, len(X_train))
+model = make_pipeline(StandardScaler(), KNeighborsClassifier(n_neighbors=k))
+model.fit(X_train, y_train)
+predictions = model.predict(X_test)
+
+print("Target column:", TARGET_COLUMN)
+print("Accuracy:", accuracy_score(y_test, predictions))
+print("\nConfusion Matrix:\n", confusion_matrix(y_test, predictions))
+print("\nClassification Report:\n", classification_report(y_test, predictions, zero_division=0))
+
+# Test rows shown in the practical question
+test_data = pd.DataFrame(
+    [[5, 6], [8, 8], [2, 5], [7, 7]],
+    columns=feature_columns
+)
+test_data["Predicted_Result"] = model.predict(test_data)
+print("\nTest student results:\n", test_data.to_string(index=False))
+## ✅ QUICK REVISION – WHICH CELL FOR WHICH SLIP?
